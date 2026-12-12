@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { api } from './api';
+import { api, endTime, formatDuration } from './api';
 import Modal from './Modal';
+import DatePicker from './DatePicker';
+import TimePicker, { Select } from './TimePicker';
 
-// Daftar treatment untuk saran isian. Silakan ubah sesuai menu salon Anda.
+// Daftar treatment untuk pilihan cepat. Silakan ubah sesuai menu salon Anda.
 const TREATMENTS = [
   { name: 'Manicure', minutes: 45 },
   { name: 'Pedicure', minutes: 60 },
@@ -11,12 +13,18 @@ const TREATMENTS = [
   { name: 'Nail Extension', minutes: 120 },
   { name: 'Remove Gel', minutes: 30 },
 ];
+const DURATIONS = [30, 45, 60, 90, 120, 150];
+const STATUSES = [
+  { id: 'terjadwal', label: 'Terjadwal' },
+  { id: 'selesai', label: 'Selesai' },
+  { id: 'batal', label: 'Batal' },
+];
 
 export default function BookingForm({ booking, artists, defaultDate, defaultArtistId, onClose, onSaved }) {
   const editing = !!booking?.id;
   const [form, setForm] = useState({
     customer_name: booking?.customer_name || '',
-    artist_id: booking?.artist_id || defaultArtistId || artists[0]?.id || '',
+    artist_id: booking?.artist_id || defaultArtistId || artists.find((a) => a.active)?.id || artists[0]?.id || '',
     booking_date: booking?.booking_date || defaultDate,
     start_time: booking?.start_time?.slice(0, 5) || '10:00',
     treatment: booking?.treatment || '',
@@ -27,17 +35,15 @@ export default function BookingForm({ booking, artists, defaultDate, defaultArti
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
-  const onTreatment = (e) => {
-    const value = e.target.value;
-    const preset = TREATMENTS.find((t) => t.name.toLowerCase() === value.toLowerCase());
-    setForm((f) => ({ ...f, treatment: value, ...(preset && !editing ? { duration_minutes: preset.minutes } : {}) }));
-  };
+  const pickTreatment = (t) =>
+    setForm((f) => ({ ...f, treatment: t.name, duration_minutes: t.minutes }));
 
   const submit = async (e) => {
     e.preventDefault();
     setError('');
+    if (!form.artist_id) return setError('Pilih nail artist');
     setSaving(true);
     try {
       const body = { ...form, duration_minutes: Number(form.duration_minutes) };
@@ -62,17 +68,28 @@ export default function BookingForm({ booking, artists, defaultDate, defaultArti
     }
   };
 
+  const duration = Number(form.duration_minutes) || 0;
+
   return (
     <Modal title={editing ? 'Ubah Jadwal' : 'Tambah Jadwal'} onClose={onClose}>
       <form onSubmit={submit} className="form">
         {error && <div className="alert">{error}</div>}
-        <label>
-          Nama customer
-          <input value={form.customer_name} onChange={set('customer_name')} required autoFocus />
-        </label>
-        <label>
-          Nail artist
-          <select value={form.artist_id} onChange={set('artist_id')} required>
+
+        <div className="field">
+          <label htmlFor="bf-name">Nama customer</label>
+          <input
+            id="bf-name"
+            value={form.customer_name}
+            onChange={(e) => set('customer_name', e.target.value)}
+            required
+            autoComplete="off"
+            placeholder="Contoh: Dewi"
+          />
+        </div>
+
+        <div className="field">
+          <label>Nail artist</label>
+          <Select value={form.artist_id} onChange={(v) => set('artist_id', v)} required>
             {artists.length === 0 && <option value="">— Belum ada nail artist —</option>}
             {artists.map((a) => (
               <option key={a.id} value={a.id}>
@@ -80,48 +97,102 @@ export default function BookingForm({ booking, artists, defaultDate, defaultArti
                 {!a.active ? ' (nonaktif)' : ''}
               </option>
             ))}
-          </select>
-        </label>
-        <div className="row">
-          <label>
-            Tanggal
-            <input type="date" value={form.booking_date} onChange={set('booking_date')} required />
-          </label>
-          <label>
-            Jam mulai
-            <input type="time" value={form.start_time} onChange={set('start_time')} required />
-          </label>
+          </Select>
         </div>
-        <label>
-          Treatment
-          <input list="treatment-list" value={form.treatment} onChange={onTreatment} required placeholder="Ketik atau pilih" />
-          <datalist id="treatment-list">
+
+        <div className="field-row">
+          <div className="field grow">
+            <label>Tanggal</label>
+            <DatePicker value={form.booking_date} onChange={(v) => set('booking_date', v)} />
+          </div>
+          <div className="field">
+            <label>Jam mulai</label>
+            <TimePicker value={form.start_time} onChange={(v) => set('start_time', v)} />
+          </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="bf-treatment">Treatment</label>
+          <div className="chips">
             {TREATMENTS.map((t) => (
-              <option key={t.name} value={t.name} />
+              <button
+                type="button"
+                key={t.name}
+                className={form.treatment === t.name ? 'chip active' : 'chip'}
+                onClick={() => pickTreatment(t)}
+              >
+                {t.name}
+              </button>
             ))}
-          </datalist>
-        </label>
-        <div className="row">
-          <label>
-            Estimasi pengerjaan (menit)
-            <input type="number" min="5" max="720" step="5" value={form.duration_minutes} onChange={set('duration_minutes')} required />
-          </label>
-          <label>
-            Status
-            <select value={form.status} onChange={set('status')}>
-              <option value="terjadwal">Terjadwal</option>
-              <option value="selesai">Selesai</option>
-              <option value="batal">Batal</option>
-            </select>
-          </label>
+          </div>
+          <input
+            id="bf-treatment"
+            value={form.treatment}
+            onChange={(e) => set('treatment', e.target.value)}
+            required
+            autoComplete="off"
+            placeholder="Pilih di atas atau ketik sendiri"
+          />
         </div>
-        <label>
-          Catatan (opsional)
-          <textarea rows="2" value={form.notes} onChange={set('notes')} />
-        </label>
-        <div className="form-actions">
+
+        <div className="field">
+          <label>Estimasi pengerjaan</label>
+          <div className="chips">
+            {DURATIONS.map((d) => (
+              <button
+                type="button"
+                key={d}
+                className={duration === d ? 'chip active' : 'chip'}
+                onClick={() => set('duration_minutes', d)}
+              >
+                {formatDuration(d)}
+              </button>
+            ))}
+          </div>
+          <div className="input-suffix">
+            <input
+              type="number"
+              inputMode="numeric"
+              min="5"
+              max="720"
+              step="5"
+              value={form.duration_minutes}
+              onChange={(e) => set('duration_minutes', e.target.value)}
+              required
+            />
+            <span>menit</span>
+          </div>
+          {duration > 0 && (
+            <p className="hint">
+              Selesai sekitar jam <strong>{endTime(form.start_time, duration)}</strong>
+            </p>
+          )}
+        </div>
+
+        <div className="field">
+          <label>Status</label>
+          <div className="segmented full">
+            {STATUSES.map((s) => (
+              <button
+                type="button"
+                key={s.id}
+                className={form.status === s.id ? `active seg-${s.id}` : ''}
+                onClick={() => set('status', s.id)}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="bf-notes">Catatan (opsional)</label>
+          <textarea id="bf-notes" rows="2" value={form.notes} onChange={(e) => set('notes', e.target.value)} />
+        </div>
+
+        <div className="form-actions sticky">
           {editing && (
-            <button type="button" className="btn btn-danger" onClick={remove}>
+            <button type="button" className="btn btn-danger-ghost" onClick={remove}>
               Hapus
             </button>
           )}

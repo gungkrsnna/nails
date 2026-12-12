@@ -40,22 +40,42 @@ function ArtistForm({ artist, onClose, onSaved }) {
         {error && <div className="alert">{error}</div>}
         <label>
           Nama
-          <input value={form.name} onChange={set('name')} required autoFocus />
+          <input value={form.name} onChange={set('name')} required placeholder="Contoh: Sinta" />
         </label>
         <label>
           Username (untuk login)
-          <input value={form.username} onChange={set('username')} required disabled={editing} />
+          <input
+            value={form.username}
+            onChange={set('username')}
+            required
+            disabled={editing}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="huruf kecil tanpa spasi"
+          />
         </label>
         <label>
           {editing ? 'Password baru (kosongkan jika tidak diganti)' : 'Password'}
-          <input type="text" value={form.password} onChange={set('password')} required={!editing} minLength={6} />
+          <input
+            type="text"
+            value={form.password}
+            onChange={set('password')}
+            required={!editing}
+            minLength={6}
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="minimal 6 karakter"
+          />
         </label>
         {editing && (
           <label className="check">
             <input type="checkbox" checked={form.active} onChange={set('active')} /> Aktif (bisa login & dijadwalkan)
           </label>
         )}
-        <div className="form-actions">
+        <div className="form-actions sticky">
           <span className="spacer" />
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             Batal
@@ -91,51 +111,40 @@ export default function Artists() {
 
   return (
     <div>
-      <div className="toolbar">
-        <h2>Nail Artist</h2>
-        <span className="spacer" />
+      <div className="page-head">
+        <div>
+          <h1>Nail Artist</h1>
+          <p className="muted">{artists.length} orang terdaftar</p>
+        </div>
         <button className="btn btn-primary" onClick={() => setEditing({})}>
-          + Tambah Nail Artist
+          + Tambah
         </button>
       </div>
       {error && <div className="alert">{error}</div>}
       {artists.length === 0 ? (
         <div className="empty">Belum ada nail artist.</div>
       ) : (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Nama</th>
-                <th>Username</th>
-                <th>Status</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {artists.map((a) => (
-                <tr key={a.id}>
-                  <td>{a.name}</td>
-                  <td className="muted">{a.username}</td>
-                  <td>
-                    <span className={a.active ? 'badge badge-selesai' : 'badge badge-batal'}>
-                      {a.active ? 'Aktif' : 'Nonaktif'}
-                    </span>
-                  </td>
-                  <td className="actions">
-                    <div className="actions-inner">
-                    <button className="btn btn-sm btn-ghost" onClick={() => setEditing(a)}>
-                      Ubah
-                    </button>
-                    <button className="btn btn-sm btn-danger-ghost" onClick={() => remove(a)}>
-                      Hapus
-                    </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="artist-list">
+          {artists.map((a) => (
+            <div key={a.id} className="artist-card">
+              <span className="avatar">{a.name.charAt(0).toUpperCase()}</span>
+              <div className="artist-info">
+                <div className="artist-name">{a.name}</div>
+                <div className="muted">@{a.username}</div>
+              </div>
+              <span className={a.active ? 'badge badge-selesai' : 'badge badge-batal'}>
+                {a.active ? 'Aktif' : 'Nonaktif'}
+              </span>
+              <div className="artist-actions">
+                <button className="btn btn-sm btn-ghost" onClick={() => setEditing(a)}>
+                  Ubah
+                </button>
+                <button className="btn btn-sm btn-danger-ghost" onClick={() => remove(a)}>
+                  Hapus
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
       {editing && (

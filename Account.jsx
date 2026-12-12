@@ -28,10 +28,15 @@ export default function Account({ user }) {
 
   return (
     <div className="card narrow">
-      <h2>Akun</h2>
-      <p className="muted">
-        {user.name} · @{user.username} · {user.role === 'admin' ? 'Admin' : 'Nail Artist'}
-      </p>
+      <div className="profile flat">
+        <span className="avatar">{user.name.charAt(0).toUpperCase()}</span>
+        <div>
+          <div className="profile-name">{user.name}</div>
+          <div className="profile-meta">
+            @{user.username} · {user.role === 'admin' ? 'Admin' : 'Nail Artist'}
+          </div>
+        </div>
+      </div>
       <form className="form" onSubmit={submit}>
         <h3>Ganti password</h3>
         {msg && <div className={msg.err ? 'alert' : 'alert alert-ok'}>{msg.text}</div>}

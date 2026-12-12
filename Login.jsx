@@ -31,7 +31,7 @@ export default function Login({ onLogin }) {
         {error && <div className="alert">{error}</div>}
         <label>
           Username
-          <input value={username} onChange={(e) => setUsername(e.target.value)} autoFocus autoComplete="username" />
+          <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
         </label>
         <label>
           Password

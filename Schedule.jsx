@@ -6,10 +6,16 @@ import {
   startOfWeek,
   formatDateLong,
   formatDateShort,
+  formatMonthYear,
   endTime,
   formatDuration,
+  DAYS_SHORT,
 } from './api';
 import BookingForm from './BookingForm';
+import Modal from './Modal';
+import { Calendar } from './DatePicker';
+import { Select } from './TimePicker';
+import { IconChevronLeft, IconChevronRight, IconChevronDown, IconPlus, IconClock, IconCheck } from './Icons';
 
 const STATUS_LABEL = { terjadwal: 'Terjadwal', selesai: 'Selesai', batal: 'Batal' };
 
@@ -18,27 +24,30 @@ function BookingCard({ b, showArtist, onClick, onStatus }) {
   return (
     <div className={`booking status-${b.status}`} onClick={onClick} role={onClick ? 'button' : undefined}>
       <div className="booking-time">
-        {start} – {endTime(start, b.duration_minutes)}
+        <span className="booking-start">{start}</span>
+        <span className="booking-end">{endTime(start, b.duration_minutes)}</span>
       </div>
-      <div className="booking-name">{b.customer_name}</div>
-      <div className="booking-meta">
-        {b.treatment} · {formatDuration(b.duration_minutes)}
-      </div>
-      {showArtist && b.artist && <div className="booking-meta">👩‍🎨 {b.artist.name}</div>}
-      {b.notes && <div className="booking-notes">{b.notes}</div>}
-      <div className="booking-foot">
-        <span className={`badge badge-${b.status}`}>{STATUS_LABEL[b.status]}</span>
-        {onStatus && b.status === 'terjadwal' && (
-          <button
-            className="btn btn-sm btn-ghost"
-            onClick={(e) => {
-              e.stopPropagation();
-              onStatus(b, 'selesai');
-            }}
-          >
-            ✓ Tandai selesai
-          </button>
-        )}
+      <div className="booking-main">
+        <div className="booking-name">{b.customer_name}</div>
+        <div className="booking-meta">
+          {b.treatment} · {formatDuration(b.duration_minutes)}
+        </div>
+        {showArtist && b.artist && <div className="booking-meta">Artist: {b.artist.name}</div>}
+        {b.notes && <div className="booking-notes">{b.notes}</div>}
+        <div className="booking-foot">
+          <span className={`badge badge-${b.status}`}>{STATUS_LABEL[b.status]}</span>
+          {onStatus && b.status === 'terjadwal' && (
+            <button
+              className="btn btn-sm btn-ghost"
+              onClick={(e) => {
+                e.stopPropagation();
+                onStatus(b, 'selesai');
+              }}
+            >
+              <IconCheck width="16" height="16" /> Selesai
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -55,18 +64,18 @@ export default function Schedule({ user }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null); // null | {} (baru) | booking
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
-  const range = useMemo(() => {
-    if (view === 'hari') return { from: date, to: date };
-    const from = startOfWeek(date);
-    return { from, to: addDays(from, 6) };
-  }, [date, view]);
+  // Selalu ambil data satu minggu, agar strip minggu bisa menampilkan jumlah jadwal per hari
+  const weekStart = startOfWeek(date);
+  const weekDays = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
+  const weekEnd = weekDays[6];
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const qs = new URLSearchParams({ from: range.from, to: range.to });
+      const qs = new URLSearchParams({ from: weekStart, to: weekEnd });
       if (isAdmin && filterArtist) qs.set('artist_id', filterArtist);
       setBookings(await api(`/bookings?${qs}`));
     } catch (err) {
@@ -74,7 +83,7 @@ export default function Schedule({ user }) {
     } finally {
       setLoading(false);
     }
-  }, [range, filterArtist, isAdmin]);
+  }, [weekStart, weekEnd, filterArtist, isAdmin]);
 
   useEffect(() => {
     load();
@@ -93,30 +102,63 @@ export default function Schedule({ user }) {
     }
   };
 
-  const shift = (n) => setDate((d) => addDays(d, view === 'hari' ? n : n * 7));
+  const active = (list) => list.filter((b) => b.status !== 'batal');
+  const countByDay = useMemo(() => {
+    const m = {};
+    for (const b of bookings) if (b.status !== 'batal') m[b.booking_date] = (m[b.booking_date] || 0) + 1;
+    return m;
+  }, [bookings]);
 
-  const activeArtists = artists.filter((a) => a.active || bookings.some((b) => b.artist_id === a.id));
-  const shownArtists = filterArtist ? activeArtists.filter((a) => a.id === filterArtist) : activeArtists;
-  const counted = bookings.filter((b) => b.status !== 'batal');
-  const totalMinutes = counted.reduce((s, b) => s + b.duration_minutes, 0);
+  const dayBookings = bookings.filter((b) => b.booking_date === date);
+  const shown = view === 'hari' ? dayBookings : bookings;
+  const totalMinutes = active(shown).reduce((s, b) => s + b.duration_minutes, 0);
 
-  const days = view === 'minggu' ? Array.from({ length: 7 }, (_, i) => addDays(range.from, i)) : [];
+  const artistList = artists.filter((a) => a.active || dayBookings.some((b) => b.artist_id === a.id));
+  const shownArtists = filterArtist ? artistList.filter((a) => a.id === filterArtist) : artistList;
+  const openBooking = isAdmin ? (b) => setEditing(b) : undefined;
 
   return (
-    <div>
-      <div className="toolbar">
-        <div className="date-nav">
-          <button className="btn btn-ghost" onClick={() => shift(-1)} aria-label="Sebelumnya">
-            ‹
+    <div className="schedule">
+      {/* Kartu tanggal */}
+      <section className="date-card">
+        <div className="date-card-head">
+          <button className="month-btn" onClick={() => setCalendarOpen(true)}>
+            {formatMonthYear(date)} <IconChevronDown width="18" height="18" />
           </button>
-          <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
-          <button className="btn btn-ghost" onClick={() => shift(1)} aria-label="Berikutnya">
-            ›
-          </button>
-          <button className="btn btn-ghost" onClick={() => setDate(today)}>
-            Hari ini
-          </button>
+          <div className="date-card-actions">
+            {date !== today && (
+              <button className="btn btn-sm btn-soft" onClick={() => setDate(today)}>
+                Hari ini
+              </button>
+            )}
+            <button className="icon-btn round" onClick={() => setDate(addDays(date, -7))} aria-label="Minggu sebelumnya">
+              <IconChevronLeft />
+            </button>
+            <button className="icon-btn round" onClick={() => setDate(addDays(date, 7))} aria-label="Minggu berikutnya">
+              <IconChevronRight />
+            </button>
+          </div>
         </div>
+        <div className="week-strip">
+          {weekDays.map((d, i) => (
+            <button
+              key={d}
+              className={['day-chip', d === date && 'selected', d === today && 'today'].filter(Boolean).join(' ')}
+              onClick={() => {
+                setDate(d);
+                setView('hari');
+              }}
+            >
+              <span className="day-name">{DAYS_SHORT[i]}</span>
+              <span className="day-num">{Number(d.slice(8))}</span>
+              <span className="day-count">{countByDay[d] ? countByDay[d] : ''}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Pengaturan tampilan */}
+      <div className="view-bar">
         <div className="segmented">
           <button className={view === 'hari' ? 'active' : ''} onClick={() => setView('hari')}>
             Harian
@@ -126,52 +168,48 @@ export default function Schedule({ user }) {
           </button>
         </div>
         {isAdmin && (
-          <select value={filterArtist} onChange={(e) => setFilterArtist(e.target.value)} className="artist-filter">
-            <option value="">Semua nail artist</option>
+          <Select value={filterArtist} onChange={setFilterArtist} className="artist-filter" aria-label="Filter nail artist">
+            <option value="">Semua artist</option>
             {artists.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>
             ))}
-          </select>
+          </Select>
         )}
-        <span className="spacer" />
         {isAdmin && (
-          <button className="btn btn-primary" onClick={() => setEditing({})} disabled={artists.length === 0}>
-            + Tambah Jadwal
+          <button className="btn btn-primary desktop-only" onClick={() => setEditing({})} disabled={artists.length === 0}>
+            <IconPlus width="18" height="18" /> Tambah Jadwal
           </button>
         )}
       </div>
 
       <div className="summary">
-        <h2>
-          {view === 'hari'
-            ? formatDateLong(date)
-            : `${formatDateShort(range.from)} – ${formatDateShort(range.to)}`}
-        </h2>
+        <h2>{view === 'hari' ? formatDateLong(date) : `${formatDateShort(weekStart)} – ${formatDateShort(weekEnd)}`}</h2>
         <span className="muted">
-          {counted.length} customer · total {formatDuration(totalMinutes)}
+          <IconClock width="15" height="15" /> {active(shown).length} customer · {formatDuration(totalMinutes)}
           {loading && ' · memuat…'}
         </span>
       </div>
 
       {error && <div className="alert">{error}</div>}
-      {isAdmin && artists.length === 0 && (
-        <div className="empty">Belum ada nail artist. Tambahkan dulu di menu “Nail Artist”.</div>
+      {isAdmin && artists.length === 0 && !loading && (
+        <div className="empty">Belum ada nail artist. Tambahkan dulu lewat menu ☰ → Nail Artist.</div>
       )}
 
-      {/* Tampilan harian */}
+      {/* Harian – admin: dikelompokkan per artist */}
       {view === 'hari' && isAdmin && shownArtists.length > 0 && (
         <div className="columns">
           {shownArtists.map((a) => {
-            const list = bookings.filter((b) => b.artist_id === a.id);
+            const list = dayBookings.filter((b) => b.artist_id === a.id);
             return (
               <section key={a.id} className="column">
                 <div className="column-head">
+                  <span className="avatar sm">{a.name.charAt(0).toUpperCase()}</span>
                   <strong>{a.name}</strong>
-                  <span className="muted">{list.filter((b) => b.status !== 'batal').length} jadwal</span>
+                  <span className="count-pill">{active(list).length}</span>
                 </div>
-                {list.length === 0 && <div className="empty small">Kosong</div>}
+                {list.length === 0 && <div className="empty small">Belum ada jadwal</div>}
                 {list.map((b) => (
                   <BookingCard key={b.id} b={b} onClick={() => setEditing(b)} />
                 ))}
@@ -181,35 +219,41 @@ export default function Schedule({ user }) {
         </div>
       )}
 
+      {/* Harian – nail artist */}
       {view === 'hari' && !isAdmin && (
         <div className="list">
-          {bookings.length === 0 && !loading && <div className="empty">Tidak ada jadwal di hari ini 🎉</div>}
-          {bookings.map((b) => (
+          {dayBookings.length === 0 && !loading && <div className="empty">Tidak ada jadwal di hari ini 🎉</div>}
+          {dayBookings.map((b) => (
             <BookingCard key={b.id} b={b} onStatus={updateStatus} />
           ))}
         </div>
       )}
 
-      {/* Tampilan mingguan */}
+      {/* Mingguan */}
       {view === 'minggu' && (
         <div className="week">
-          {days.map((d) => {
+          {weekDays.map((d) => {
             const list = bookings.filter((b) => b.booking_date === d);
             return (
               <section key={d} className={d === today ? 'week-day today' : 'week-day'}>
-                <div className="column-head">
-                  <button className="link" onClick={() => { setDate(d); setView('hari'); }}>
-                    {formatDateShort(d)}
-                  </button>
-                  <span className="muted">{list.filter((b) => b.status !== 'batal').length}</span>
-                </div>
+                <button
+                  className="week-day-head"
+                  onClick={() => {
+                    setDate(d);
+                    setView('hari');
+                  }}
+                >
+                  <strong>{formatDateShort(d)}</strong>
+                  <span className="count-pill">{active(list).length}</span>
+                  <IconChevronRight width="16" height="16" />
+                </button>
                 {list.length === 0 && <div className="empty small">—</div>}
                 {list.map((b) => (
                   <BookingCard
                     key={b.id}
                     b={b}
                     showArtist={isAdmin}
-                    onClick={isAdmin ? () => setEditing(b) : undefined}
+                    onClick={openBooking && (() => openBooking(b))}
                     onStatus={!isAdmin ? updateStatus : undefined}
                   />
                 ))}
@@ -217,6 +261,26 @@ export default function Schedule({ user }) {
             );
           })}
         </div>
+      )}
+
+      {/* Tombol tambah mengambang (HP) */}
+      {isAdmin && artists.length > 0 && (
+        <button className="fab" onClick={() => setEditing({})} aria-label="Tambah jadwal">
+          <IconPlus width="26" height="26" />
+        </button>
+      )}
+
+      {calendarOpen && (
+        <Modal title="Pilih tanggal" size="small" onClose={() => setCalendarOpen(false)}>
+          <Calendar
+            value={date}
+            onChange={(v) => {
+              setDate(v);
+              setView('hari');
+              setCalendarOpen(false);
+            }}
+          />
+        </Modal>
       )}
 
       {editing && (

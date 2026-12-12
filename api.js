@@ -71,3 +71,12 @@ export const formatDuration = (min) => {
   if (!h) return `${m} menit`;
   return m ? `${h} jam ${m} menit` : `${h} jam`;
 };
+
+export const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+export const DAYS_SHORT = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+export const formatMonthYear = (s) => {
+  const d = parseISODate(s);
+  return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+};
+export const formatDateMedium = (s) =>
+  parseISODate(s).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
