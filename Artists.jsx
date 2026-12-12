@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import Modal from './Modal';
+import { CalendarLinkBox } from './CalendarSync';
 
 function ArtistForm({ artist, onClose, onSaved }) {
   const editing = !!artist?.id;
@@ -92,6 +93,7 @@ function ArtistForm({ artist, onClose, onSaved }) {
 export default function Artists() {
   const [artists, setArtists] = useState([]);
   const [editing, setEditing] = useState(null);
+  const [calendarFor, setCalendarFor] = useState(null);
   const [error, setError] = useState('');
 
   const load = () => api('/artists').then(setArtists).catch((e) => setError(e.message));
@@ -139,6 +141,9 @@ export default function Artists() {
                 <button className="btn btn-sm btn-ghost" onClick={() => setEditing(a)}>
                   Ubah
                 </button>
+                <button className="btn btn-sm btn-ghost" onClick={() => setCalendarFor(a)}>
+                  Kalender
+                </button>
                 <button className="btn btn-sm btn-danger-ghost" onClick={() => remove(a)}>
                   Hapus
                 </button>
@@ -146,6 +151,15 @@ export default function Artists() {
             </div>
           ))}
         </div>
+      )}
+      {calendarFor && (
+        <Modal title={`Kalender HP – ${calendarFor.name}`} onClose={() => setCalendarFor(null)}>
+          <p className="muted modal-intro">
+            Buka halaman ini di HP {calendarFor.name}, atau ketuk <strong>Bagikan</strong> / <strong>Salin link</strong> lalu kirim
+            lewat WhatsApp. Panduan lengkap ada di menu ☰ → Kalender HP.
+          </p>
+          <CalendarLinkBox endpoint={`/artists/${calendarFor.id}/calendar`} name={calendarFor.name} />
+        </Modal>
       )}
       {editing && (
         <ArtistForm

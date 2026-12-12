@@ -5,7 +5,8 @@ import Login from './Login';
 import Schedule from './Schedule';
 import Artists from './Artists';
 import Account from './Account';
-import { IconMenu, IconCalendar, IconUsers, IconUser, IconLogout, IconClose } from './Icons';
+import CalendarSync from './CalendarSync';
+import { IconMenu, IconCalendar, IconUsers, IconUser, IconLogout, IconClose, IconBell } from './Icons';
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -43,6 +44,7 @@ export default function App() {
   const pages = [
     { id: 'jadwal', label: isAdmin ? 'Jadwal' : 'Jadwal Saya', icon: IconCalendar },
     ...(isAdmin ? [{ id: 'artist', label: 'Nail Artist', icon: IconUsers }] : []),
+    { id: 'kalender', label: 'Kalender HP', icon: IconBell },
     { id: 'akun', label: 'Akun & Password', icon: IconUser },
   ];
   const current = pages.find((p) => p.id === page);
@@ -105,6 +107,7 @@ export default function App() {
       <main className="content">
         {page === 'jadwal' && <Schedule user={user} />}
         {page === 'artist' && isAdmin && <Artists />}
+        {page === 'kalender' && <CalendarSync user={user} />}
         {page === 'akun' && <Account user={user} />}
       </main>
     </div>

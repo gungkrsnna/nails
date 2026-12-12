@@ -131,14 +131,56 @@ label.check input { width: 20px; height: 20px; min-height: 0; padding: 0; -webki
 }
 
 /* ================= Login ================= */
-.login-page { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: var(--brand-bg); }
-.login-card {
-  width: 100%; max-width: 380px; background: var(--surface); padding: 28px 24px;
-  border-radius: 24px; display: flex; flex-direction: column; gap: 16px;
-  box-shadow: 0 24px 60px -30px rgba(120, 0, 60, 0.45);
+.login-page {
+  min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center;
+  background: var(--brand-bg);
+  background-image:
+    radial-gradient(circle at 15% 10%, rgba(255, 255, 255, 0.35) 0 60px, transparent 61px),
+    radial-gradient(circle at 90% 25%, rgba(255, 255, 255, 0.22) 0 90px, transparent 91px),
+    radial-gradient(circle at 70% 2%, rgba(239, 16, 122, 0.25) 0 70px, transparent 71px);
+  padding: env(safe-area-inset-top) 0 0;
 }
-.login-logo { width: 150px; height: 150px; margin: 0 auto; border-radius: 50%; object-fit: cover; }
-.login-card p { text-align: center; margin: -6px 0 2px; }
+.login-hero { flex: 1 0 auto; display: grid; place-items: center; padding: 32px 20px 28px; min-height: 230px; }
+.login-logo {
+  width: 168px; height: 168px; border-radius: 50%; object-fit: cover;
+  box-shadow: 0 18px 40px -18px rgba(120, 0, 60, 0.55), 0 0 0 6px rgba(255, 255, 255, 0.45);
+}
+.login-card {
+  width: 100%; max-width: 440px; background: var(--surface);
+  border-radius: 28px 28px 0 0; padding: 28px 22px calc(18px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 16px;
+  box-shadow: 0 -12px 40px -24px rgba(120, 0, 60, 0.45);
+}
+.login-title h1 { font-size: 1.45rem; }
+.login-title p { margin-top: 4px; }
+.login-help { text-align: center; font-size: 13px; color: var(--muted); }
+.login-footer { display: none; }
+.btn-lg { min-height: 52px; font-size: 16px; border-radius: 14px; margin-top: 4px; }
+
+.input-icon { position: relative; }
+.input-icon input { padding-left: 44px; }
+.input-icon input:has(+ .input-icon-right) { padding-right: 50px; }
+.input-icon-left { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #c7a9b7; pointer-events: none; }
+.input-icon:focus-within .input-icon-left { color: var(--primary); }
+.input-icon-right {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 42px; height: 42px; display: grid; place-items: center; border: none; background: none;
+  border-radius: 10px; color: var(--muted); cursor: pointer;
+}
+.input-icon-right:hover, .input-icon-right:focus-visible { color: var(--primary); background: var(--primary-soft); outline: none; }
+
+.spinner {
+  width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, 0.45); border-top-color: #fff;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (min-width: 720px) {
+  .login-page { justify-content: center; padding: 32px 20px; }
+  .login-hero { flex: none; padding: 0 0 24px; min-height: 0; }
+  .login-card { border-radius: 24px; padding: 30px 28px; box-shadow: 0 30px 70px -35px rgba(120, 0, 60, 0.55); }
+  .login-footer { display: block; margin-top: 18px; color: rgba(255, 255, 255, 0.9); font-size: 13px; }
+}
 
 /* ================= Topbar & drawer ================= */
 .topbar {
@@ -300,6 +342,25 @@ label.check input { width: 20px; height: 20px; min-height: 0; padding: 0; -webki
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
 .card.narrow { max-width: 460px; }
 .card .form h3 { margin-top: 2px; }
+
+/* ================= Kalender HP ================= */
+.calendar-page { display: flex; flex-direction: column; gap: 14px; }
+.calendar-page .page-head { margin-bottom: 0; }
+.calendar-page .page-head p { margin-top: 4px; }
+.cal-sync { display: flex; flex-direction: column; gap: 10px; }
+.cal-sync a.btn { text-decoration: none; }
+.cal-sync a.btn-ghost { color: var(--text); }
+.cal-sync-note {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px;
+  background: var(--primary-soft); color: var(--primary-dark); font-size: 14px; font-weight: 600;
+}
+.cal-sync-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cal-sync-actions .btn { flex: 1 1 auto; }
+.guide h3 { margin: 4px 0 8px; }
+.guide h3:not(:first-child) { margin-top: 18px; }
+.guide ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14.5px; line-height: 1.5; }
+.small-note { margin-top: 16px; font-size: 13px; }
+.modal-intro { margin-bottom: 14px; font-size: 14px; line-height: 1.5; }
 
 /* ================= Modal / bottom sheet ================= */
 .modal-backdrop {
