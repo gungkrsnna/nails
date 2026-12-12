@@ -7,12 +7,13 @@ import TimePicker, { Select } from './TimePicker';
 
 // Daftar treatment untuk pilihan cepat. Silakan ubah sesuai menu salon Anda.
 const TREATMENTS = [
-  { name: 'Manicure', minutes: 45 },
-  { name: 'Pedicure', minutes: 60 },
-  { name: 'Gel Polish', minutes: 60 },
-  { name: 'Nail Art', minutes: 90 },
-  { name: 'Nail Extension', minutes: 120 },
-  { name: 'Remove Gel', minutes: 30 },
+  { name: 'Nailtip tangan', minutes: 90 },
+  { name: 'Nailtip kaki', minutes: 75 },
+  { name: 'Nailgel tangan', minutes: 60 },
+  { name: 'Nailgel kaki', minutes: 60 },
+  { name: 'Nailtip jempol + nailgel kaki', minutes: 75 },
+  { name: 'Nailtip + nailgel tangan', minutes: 120 },
+  { name: 'Press on', minutes: 45 },
 ];
 const DURATIONS = [30, 45, 60, 90, 120, 150];
 const STATUSES = [
