@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, endTime, formatDuration } from './api';
 import Modal from './Modal';
+import { confirmDialog } from './ConfirmDialog';
 import DatePicker from './DatePicker';
 import TimePicker, { Select } from './TimePicker';
 
@@ -59,7 +60,13 @@ export default function BookingForm({ booking, artists, defaultDate, defaultArti
   };
 
   const remove = async () => {
-    if (!window.confirm(`Hapus jadwal ${booking.customer_name}?`)) return;
+    const ok = await confirmDialog({
+      title: 'Hapus jadwal ini?',
+      message: `Jadwal ${booking.customer_name} (${booking.treatment}) akan dihapus permanen.`,
+      confirmText: 'Ya, hapus',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api(`/bookings/${booking.id}`, { method: 'DELETE' });
       onSaved(null);

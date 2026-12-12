@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from './api';
 import Modal from './Modal';
 import { CalendarLinkBox } from './CalendarSync';
+import { confirmDialog } from './ConfirmDialog';
 
 function ArtistForm({ artist, onClose, onSaved }) {
   const editing = !!artist?.id;
@@ -102,7 +103,13 @@ export default function Artists() {
   }, []);
 
   const remove = async (a) => {
-    if (!window.confirm(`Hapus ${a.name}? Semua jadwal miliknya juga akan terhapus.\nTip: nonaktifkan saja jika ingin menyimpan riwayat.`)) return;
+    const ok = await confirmDialog({
+      title: `Hapus ${a.name}?`,
+      message: 'Semua jadwal miliknya juga akan terhapus. Jika ingin menyimpan riwayat, nonaktifkan saja lewat tombol Ubah.',
+      confirmText: 'Ya, hapus',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api(`/artists/${a.id}`, { method: 'DELETE' });
       load();

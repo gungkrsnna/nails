@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { IconCalendar, IconCopy, IconShare, IconBell } from './Icons';
+import { confirmDialog } from './ConfirmDialog';
 
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
@@ -10,6 +11,7 @@ export function CalendarLinkBox({ endpoint, name }) {
   const [links, setLinks] = useState(null);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
+  const [manualCopy, setManualCopy] = useState(false);
 
   useEffect(() => {
     api(endpoint)
@@ -27,7 +29,7 @@ export function CalendarLinkBox({ endpoint, name }) {
       await navigator.clipboard.writeText(links.url);
       flash('Link disalin');
     } catch {
-      window.prompt('Salin link ini:', links.url);
+      setManualCopy(true);
     }
   };
 
@@ -40,7 +42,13 @@ export function CalendarLinkBox({ endpoint, name }) {
   };
 
   const reset = async () => {
-    if (!window.confirm('Buat link baru? Link lama akan berhenti bekerja, dan kalender di HP harus dilanggan ulang.')) return;
+    const ok = await confirmDialog({
+      title: 'Buat link baru?',
+      message: 'Link lama akan berhenti bekerja, dan kalender di HP harus dilanggan ulang dengan link baru.',
+      confirmText: 'Buat link baru',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       setLinks(await api(`${endpoint}/reset`, { method: 'POST' }));
       flash('Link baru dibuat');
@@ -82,6 +90,12 @@ export function CalendarLinkBox({ endpoint, name }) {
           Buat link baru
         </button>
       </div>
+      {manualCopy && (
+        <div className="field">
+          <label htmlFor="cal-link">Tekan lama lalu pilih Salin:</label>
+          <input id="cal-link" readOnly value={links.url} onFocus={(e) => e.target.select()} />
+        </div>
+      )}
       {msg && <div className="alert alert-ok">{msg}</div>}
     </div>
   );

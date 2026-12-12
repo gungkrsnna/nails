@@ -30,6 +30,10 @@ export default function App() {
     document.body.style.overflow = menuOpen ? 'hidden' : '';
   }, [menuOpen]);
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [user]);
+
   const logout = () => {
     setToken(null);
     setUser(null);
@@ -38,7 +42,17 @@ export default function App() {
   };
 
   if (checking) return <div className="center-screen">Memuat…</div>;
-  if (!user) return <Login onLogin={(u) => setUser(u)} />;
+  if (!user)
+    return (
+      <Login
+        onLogin={(u) => {
+          setUser(u);
+          setPage('jadwal');
+          // kembali ke paling atas setelah login (keyboard HP sering menggeser posisi)
+          requestAnimationFrame(() => window.scrollTo(0, 0));
+        }}
+      />
+    );
 
   const isAdmin = user.role === 'admin';
   const pages = [
