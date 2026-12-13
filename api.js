@@ -80,3 +80,23 @@ export const formatMonthYear = (s) => {
 };
 export const formatDateMedium = (s) =>
   parseISODate(s).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
+// ---- Uang ----
+export const formatRupiah = (n) => `Rp ${Math.round(Number(n) || 0).toLocaleString('id-ID')}`;
+// Versi ringkas untuk label grafik: 1,5 jt / 250 rb
+export const formatRupiahShort = (n) => {
+  const v = Number(n) || 0;
+  if (v >= 1e9) return `${(v / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 1 })} M`;
+  if (v >= 1e6) return `${(v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jt`;
+  if (v >= 1e3) return `${Math.round(v / 1e3).toLocaleString('id-ID')} rb`;
+  return String(v);
+};
+// Status pembayaran sebuah jadwal
+export const paymentInfo = (b) => {
+  const price = Number(b.price) || 0;
+  const dp = Number(b.dp_amount) || 0;
+  if (!price) return { state: 'none', label: '', remaining: 0 };
+  if (b.paid_full) return { state: 'lunas', label: 'Lunas', remaining: 0 };
+  if (dp > 0) return { state: 'dp', label: `DP ${formatRupiah(dp)}`, remaining: Math.max(price - dp, 0) };
+  return { state: 'belum', label: 'Belum bayar', remaining: price };
+};

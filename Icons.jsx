@@ -55,3 +55,9 @@ export const IconCopy = (p) => (
 export const IconShare = (p) => (
   <svg {...base} {...p}><path d="M12 3v13M7 8l5-5 5 5M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6" /></svg>
 );
+export const IconChart = (p) => (
+  <svg {...base} {...p}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
+);
+export const IconWallet = (p) => (
+  <svg {...base} {...p}><path d="M19 7V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-3" /><path d="M21 11h-5a2 2 0 000 4h5z" /></svg>
+);

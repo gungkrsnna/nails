@@ -6,7 +6,8 @@ import Schedule from './Schedule';
 import Artists from './Artists';
 import Account from './Account';
 import CalendarSync from './CalendarSync';
-import { IconMenu, IconCalendar, IconUsers, IconUser, IconLogout, IconClose, IconBell } from './Icons';
+import Reports from './Reports';
+import { IconMenu, IconCalendar, IconUsers, IconUser, IconLogout, IconClose, IconBell, IconChart } from './Icons';
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -57,6 +58,7 @@ export default function App() {
   const isAdmin = user.role === 'admin';
   const pages = [
     { id: 'jadwal', label: isAdmin ? 'Jadwal' : 'Jadwal Saya', icon: IconCalendar },
+    ...(isAdmin ? [{ id: 'laporan', label: 'Laporan', icon: IconChart }] : []),
     ...(isAdmin ? [{ id: 'artist', label: 'Nail Artist', icon: IconUsers }] : []),
     { id: 'kalender', label: 'Kalender HP', icon: IconBell },
     { id: 'akun', label: 'Akun & Password', icon: IconUser },
@@ -121,6 +123,7 @@ export default function App() {
       <main className="content">
         {page === 'jadwal' && <Schedule user={user} />}
         {page === 'artist' && isAdmin && <Artists />}
+        {page === 'laporan' && isAdmin && <Reports />}
         {page === 'kalender' && <CalendarSync user={user} />}
         {page === 'akun' && <Account user={user} />}
       </main>

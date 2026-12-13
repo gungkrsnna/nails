@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { api, endTime, formatDuration } from './api';
+import { api, endTime, formatDuration, formatRupiah } from './api';
 import Modal from './Modal';
 import { confirmDialog } from './ConfirmDialog';
 import DatePicker from './DatePicker';
 import TimePicker, { Select } from './TimePicker';
+import MoneyInput from './MoneyInput';
 
 // Daftar treatment untuk pilihan cepat. Silakan ubah sesuai menu salon Anda.
 const TREATMENTS = [
@@ -33,6 +34,9 @@ export default function BookingForm({ booking, artists, defaultDate, defaultArti
     duration_minutes: booking?.duration_minutes || 60,
     status: booking?.status || 'terjadwal',
     notes: booking?.notes || '',
+    price: booking?.price || 0,
+    dp_amount: booking?.dp_amount || 0,
+    paid_full: booking?.paid_full || false,
   });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -46,6 +50,7 @@ export default function BookingForm({ booking, artists, defaultDate, defaultArti
     e.preventDefault();
     setError('');
     if (!form.artist_id) return setError('Pilih nail artist');
+    if (form.price > 0 && form.dp_amount > form.price) return setError('DP tidak boleh lebih besar dari harga');
     setSaving(true);
     try {
       const body = { ...form, duration_minutes: Number(form.duration_minutes) };
@@ -77,6 +82,16 @@ export default function BookingForm({ booking, artists, defaultDate, defaultArti
   };
 
   const duration = Number(form.duration_minutes) || 0;
+  const price = Number(form.price) || 0;
+  const dp = Number(form.dp_amount) || 0;
+  const remaining = form.paid_full ? 0 : Math.max(price - dp, 0);
+  const dpChips = price
+    ? [
+        { label: 'Tanpa DP', value: 0 },
+        { label: '30%', value: Math.round((price * 0.3) / 1000) * 1000 },
+        { label: '50%', value: Math.round((price * 0.5) / 1000) * 1000 },
+      ]
+    : [];
 
   return (
     <Modal title={editing ? 'Ubah Jadwal' : 'Tambah Jadwal'} onClose={onClose}>
@@ -176,6 +191,51 @@ export default function BookingForm({ booking, artists, defaultDate, defaultArti
             </p>
           )}
         </div>
+
+        <fieldset className="pay-box">
+          <legend>Pembayaran</legend>
+          <div className="field">
+            <label htmlFor="bf-price">Harga</label>
+            <MoneyInput id="bf-price" value={form.price} onChange={(v) => set('price', v)} />
+          </div>
+          <div className="field">
+            <label htmlFor="bf-dp">DP (uang muka)</label>
+            {dpChips.length > 0 && (
+              <div className="chips">
+                {dpChips.map((c) => (
+                  <button
+                    type="button"
+                    key={c.label}
+                    className={dp === c.value ? 'chip active' : 'chip'}
+                    onClick={() => set('dp_amount', c.value)}
+                  >
+                    {c.label}
+                    {c.value ? ` · ${formatRupiah(c.value)}` : ''}
+                  </button>
+                ))}
+              </div>
+            )}
+            <MoneyInput id="bf-dp" value={form.dp_amount} onChange={(v) => set('dp_amount', v)} />
+          </div>
+          <label className="switch-row">
+            <span>
+              <strong>Sudah lunas</strong>
+              <small>Tandai jika sisa pembayaran sudah diterima</small>
+            </span>
+            <input
+              type="checkbox"
+              className="switch"
+              checked={form.paid_full}
+              onChange={(e) => set('paid_full', e.target.checked)}
+            />
+          </label>
+          {price > 0 && (
+            <div className={`pay-summary${form.paid_full ? ' lunas' : ''}`}>
+              <span>{form.paid_full ? 'Status' : 'Sisa bayar'}</span>
+              <strong>{form.paid_full ? 'LUNAS' : formatRupiah(remaining)}</strong>
+            </div>
+          )}
+        </fieldset>
 
         <div className="field">
           <label>Status</label>

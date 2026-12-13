@@ -10,6 +10,8 @@ import {
   endTime,
   formatDuration,
   DAYS_SHORT,
+  formatRupiah,
+  paymentInfo,
 } from './api';
 import BookingForm from './BookingForm';
 import Modal from './Modal';
@@ -21,6 +23,7 @@ const STATUS_LABEL = { terjadwal: 'Terjadwal', selesai: 'Selesai', batal: 'Batal
 
 function BookingCard({ b, showArtist, onClick, onStatus }) {
   const start = b.start_time.slice(0, 5);
+  const pay = paymentInfo(b);
   return (
     <div className={`booking status-${b.status}`} onClick={onClick} role={onClick ? 'button' : undefined}>
       <div className="booking-time">
@@ -33,6 +36,13 @@ function BookingCard({ b, showArtist, onClick, onStatus }) {
           {b.treatment} · {formatDuration(b.duration_minutes)}
         </div>
         {showArtist && b.artist && <div className="booking-meta">Artist: {b.artist.name}</div>}
+        {pay.state !== 'none' && (
+          <div className="booking-pay">
+            <strong>{formatRupiah(b.price)}</strong>
+            <span className={`pay-badge pay-${pay.state}`}>{pay.label}</span>
+            {pay.remaining > 0 && pay.state === 'dp' && <span className="muted">sisa {formatRupiah(pay.remaining)}</span>}
+          </div>
+        )}
         {b.notes && <div className="booking-notes">{b.notes}</div>}
         <div className="booking-foot">
           <span className={`badge badge-${b.status}`}>{STATUS_LABEL[b.status]}</span>

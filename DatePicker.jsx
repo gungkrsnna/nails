@@ -67,13 +67,17 @@ export function Calendar({ value, onChange, marks = {} }) {
 }
 
 // Field tanggal: tombol yang membuka kalender dalam bottom sheet
-export default function DatePicker({ value, onChange }) {
+export default function DatePicker({ value, onChange, compact = false }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className="field-btn" onClick={() => setOpen(true)}>
         <IconCalendar className="field-icon" />
-        <span>{formatDateMedium(value)}</span>
+        <span>
+          {compact
+            ? parseISODate(value).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+            : formatDateMedium(value)}
+        </span>
         <IconChevronDown className="field-chevron" />
       </button>
       {open && (
