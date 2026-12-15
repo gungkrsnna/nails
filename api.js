@@ -91,12 +91,11 @@ export const formatRupiahShort = (n) => {
   if (v >= 1e3) return `${Math.round(v / 1e3).toLocaleString('id-ID')} rb`;
   return String(v);
 };
-// Status pembayaran sebuah jadwal
+// Status pembayaran sebuah jadwal (selalu ada label, termasuk "Belum DP")
 export const paymentInfo = (b) => {
   const price = Number(b.price) || 0;
   const dp = Number(b.dp_amount) || 0;
-  if (!price) return { state: 'none', label: '', remaining: 0 };
-  if (b.paid_full) return { state: 'lunas', label: 'Lunas', remaining: 0 };
-  if (dp > 0) return { state: 'dp', label: `DP ${formatRupiah(dp)}`, remaining: Math.max(price - dp, 0) };
-  return { state: 'belum', label: 'Belum bayar', remaining: price };
+  if (b.paid_full) return { state: 'lunas', label: 'Lunas', remaining: 0, price, dp };
+  if (dp > 0) return { state: 'dp', label: `DP ${formatRupiah(dp)}`, remaining: Math.max(price - dp, 0), price, dp };
+  return { state: 'belum', label: 'Belum DP', remaining: price, price, dp };
 };

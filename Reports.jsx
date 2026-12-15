@@ -97,7 +97,7 @@ function RankList({ rows, emptyText }) {
             <span className="rank-bar" style={{ width: `${Math.max((r.value / max) * 100, r.value ? 2 : 0)}%` }} />
           </div>
           <div className="rank-meta muted">
-            {r.count} customer{r.value ? ` · rata-rata ${formatRupiah(r.value / r.count)}` : ''}
+            {r.count} {r.count === 1 ? 'orang' : 'orang'}{r.value ? ` · rata-rata ${formatRupiah(r.value / r.count)}` : ''}
           </div>
         </li>
       ))}
@@ -145,6 +145,9 @@ export default function Reports() {
     api('/artists').then(setArtists).catch(() => {});
   }, []);
 
+  // Jumlah orang dalam satu booking
+  const heads = (b) => (Array.isArray(b.items) && b.items.length ? b.items.length : 1);
+
   const stats = useMemo(() => {
     const done = bookings.filter((b) => b.status === 'selesai');
     const upcoming = bookings.filter((b) => b.status === 'terjadwal');
@@ -159,8 +162,8 @@ export default function Reports() {
     return {
       done,
       revenue,
-      count: done.length,
-      avg: paidDone.length ? revenue / paidDone.length : 0,
+      count: done.reduce((s, b) => s + heads(b), 0),
+      avg: paidDone.length ? revenue / paidDone.reduce((s, b) => s + heads(b), 0) : 0,
       unpaid,
       dpIn,
       pipeline,
@@ -183,7 +186,7 @@ export default function Reports() {
         const i = idx[b.booking_date];
         if (i != null) {
           rows[i].value += b.price || 0;
-          rows[i].count += 1;
+          rows[i].count += heads(b);
         }
       }
       return rows;
@@ -202,25 +205,36 @@ export default function Reports() {
       const i = idx[b.booking_date.slice(0, 7)];
       if (i != null) {
         rows[i].value += b.price || 0;
-        rows[i].count += 1;
+        rows[i].count += heads(b);
       }
     }
     return rows;
   }, [stats.done, range.from, range.to, rangeOk]);
 
-  const groupBy = (keyFn) => {
+  const sortRows = (m) => [...m.values()].sort((a, b) => b.value - a.value || b.count - a.count);
+  const add = (m, k, value, count) => {
+    const r = m.get(k) || { name: k, value: 0, count: 0 };
+    r.value += value;
+    r.count += count;
+    m.set(k, r);
+  };
+  const byArtist = (() => {
+    const m = new Map();
+    for (const b of stats.done) add(m, b.artist?.name || 'Tanpa nama', b.price || 0, heads(b));
+    return sortRows(m);
+  })();
+  // Per treatment: dihitung per orang. Harga orang dengan beberapa treatment dibagi rata ke treatment-nya.
+  const byTreatment = (() => {
     const m = new Map();
     for (const b of stats.done) {
-      const k = keyFn(b);
-      const r = m.get(k) || { name: k, value: 0, count: 0 };
-      r.value += b.price || 0;
-      r.count += 1;
-      m.set(k, r);
+      const people = Array.isArray(b.items) && b.items.length ? b.items : [{ treatments: [b.treatment || 'Lainnya'], price: b.price || 0 }];
+      for (const p of people) {
+        const list = p.treatments?.length ? p.treatments : ['Lainnya'];
+        for (const t of list) add(m, t, (p.price || 0) / list.length, 1);
+      }
     }
-    return [...m.values()].sort((a, b) => b.value - a.value || b.count - a.count);
-  };
-  const byArtist = groupBy((b) => b.artist?.name || 'Tanpa nama');
-  const byTreatment = groupBy((b) => b.treatment || 'Lainnya');
+    return sortRows(m);
+  })();
 
   const shiftMonth = (n) =>
     setMonth((v) => {
@@ -352,7 +366,10 @@ export default function Reports() {
             {stats.done.map((b) => (
               <div key={b.id} className="tx">
                 <div className="tx-main">
-                  <strong>{b.customer_name}</strong>
+                  <strong>
+                    {b.customer_name}
+                    {heads(b) > 1 ? ` (${heads(b)} orang)` : ''}
+                  </strong>
                   <span className="muted">
                     {formatDateShort(b.booking_date)} · {b.treatment}
                     {b.artist?.name ? ` · ${b.artist.name}` : ''}

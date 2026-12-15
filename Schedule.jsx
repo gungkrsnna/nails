@@ -17,6 +17,7 @@ import BookingForm from './BookingForm';
 import Modal from './Modal';
 import { Calendar } from './DatePicker';
 import { Select } from './TimePicker';
+import { confirmDialog } from './ConfirmDialog';
 import { IconChevronLeft, IconChevronRight, IconChevronDown, IconPlus, IconClock, IconCheck } from './Icons';
 
 const STATUS_LABEL = { terjadwal: 'Terjadwal', selesai: 'Selesai', batal: 'Batal' };
@@ -24,6 +25,8 @@ const STATUS_LABEL = { terjadwal: 'Terjadwal', selesai: 'Selesai', batal: 'Batal
 function BookingCard({ b, showArtist, onClick, onStatus }) {
   const start = b.start_time.slice(0, 5);
   const pay = paymentInfo(b);
+  const people = Array.isArray(b.items) && b.items.length ? b.items : null;
+  const multi = people && people.length > 1;
   return (
     <div className={`booking status-${b.status}`} onClick={onClick} role={onClick ? 'button' : undefined}>
       <div className="booking-time">
@@ -31,18 +34,30 @@ function BookingCard({ b, showArtist, onClick, onStatus }) {
         <span className="booking-end">{endTime(start, b.duration_minutes)}</span>
       </div>
       <div className="booking-main">
-        <div className="booking-name">{b.customer_name}</div>
-        <div className="booking-meta">
-          {b.treatment} · {formatDuration(b.duration_minutes)}
+        <div className="booking-name">
+          {b.customer_name}
+          {multi && <span className="people-pill">{people.length} orang</span>}
         </div>
-        {showArtist && b.artist && <div className="booking-meta">Artist: {b.artist.name}</div>}
-        {pay.state !== 'none' && (
-          <div className="booking-pay">
-            <strong>{formatRupiah(b.price)}</strong>
-            <span className={`pay-badge pay-${pay.state}`}>{pay.label}</span>
-            {pay.remaining > 0 && pay.state === 'dp' && <span className="muted">sisa {formatRupiah(pay.remaining)}</span>}
-          </div>
+        {multi ? (
+          <ul className="booking-people">
+            {people.map((p, i) => (
+              <li key={i}>
+                <strong>{p.name}</strong>: {p.treatments.join(' + ')}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="booking-meta">{people ? people[0].treatments.join(' + ') : b.treatment}</div>
         )}
+        <div className="booking-meta">
+          {formatDuration(b.duration_minutes)}
+          {showArtist && b.artist ? ` · ${b.artist.name}` : ''}
+        </div>
+        <div className="booking-pay">
+          <span className={`pay-badge pay-${pay.state}`}>{pay.label}</span>
+          {pay.price > 0 && <strong>{formatRupiah(pay.price)}</strong>}
+          {pay.remaining > 0 && pay.state === 'dp' && <span className="muted">sisa {formatRupiah(pay.remaining)}</span>}
+        </div>
         {b.notes && <div className="booking-notes">{b.notes}</div>}
         <div className="booking-foot">
           <span className={`badge badge-${b.status}`}>{STATUS_LABEL[b.status]}</span>
@@ -75,6 +90,8 @@ export default function Schedule({ user }) {
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null); // null | {} (baru) | booking
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [closed, setClosed] = useState({}); // { 'YYYY-MM-DD': 'catatan' }
+  const [closeForm, setCloseForm] = useState(null); // { day, note }
 
   // Selalu ambil data satu minggu, agar strip minggu bisa menampilkan jumlah jadwal per hari
   const weekStart = startOfWeek(date);
@@ -87,7 +104,12 @@ export default function Schedule({ user }) {
     try {
       const qs = new URLSearchParams({ from: weekStart, to: weekEnd });
       if (isAdmin && filterArtist) qs.set('artist_id', filterArtist);
-      setBookings(await api(`/bookings?${qs}`));
+      const [rows, closedRows] = await Promise.all([
+        api(`/bookings?${qs}`),
+        api(`/closed-days?from=${weekStart}&to=${weekEnd}`).catch(() => []),
+      ]);
+      setBookings(rows);
+      setClosed(Object.fromEntries(closedRows.map((c) => [c.day, c.note || ''])));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -113,6 +135,34 @@ export default function Schedule({ user }) {
   };
 
   const active = (list) => list.filter((b) => b.status !== 'batal');
+  const personCount = (list) =>
+    active(list).reduce((s, b) => s + (Array.isArray(b.items) && b.items.length ? b.items.length : 1), 0);
+  const isClosed = (d) => Object.prototype.hasOwnProperty.call(closed, d);
+
+  const saveClosed = async () => {
+    try {
+      await api(`/closed-days/${closeForm.day}`, { method: 'PUT', body: { note: closeForm.note } });
+      setCloseForm(null);
+      load();
+    } catch (err) {
+      setError(err.message);
+      setCloseForm(null);
+    }
+  };
+  const reopen = async (d) => {
+    const ok = await confirmDialog({
+      title: 'Buka kembali tanggal ini?',
+      message: `${formatDateLong(d)} tidak lagi ditandai tutup/libur.`,
+      confirmText: 'Ya, buka',
+    });
+    if (!ok) return;
+    try {
+      await api(`/closed-days/${d}`, { method: 'DELETE' });
+      load();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
   const countByDay = useMemo(() => {
     const m = {};
     for (const b of bookings) if (b.status !== 'batal') m[b.booking_date] = (m[b.booking_date] || 0) + 1;
@@ -153,7 +203,9 @@ export default function Schedule({ user }) {
           {weekDays.map((d, i) => (
             <button
               key={d}
-              className={['day-chip', d === date && 'selected', d === today && 'today'].filter(Boolean).join(' ')}
+              className={['day-chip', d === date && 'selected', d === today && 'today', isClosed(d) && 'closed']
+                .filter(Boolean)
+                .join(' ')}
               onClick={() => {
                 setDate(d);
                 setView('hari');
@@ -161,7 +213,7 @@ export default function Schedule({ user }) {
             >
               <span className="day-name">{DAYS_SHORT[i]}</span>
               <span className="day-num">{Number(d.slice(8))}</span>
-              <span className="day-count">{countByDay[d] ? countByDay[d] : ''}</span>
+              <span className="day-count">{isClosed(d) ? 'Libur' : countByDay[d] ? countByDay[d] : ''}</span>
             </button>
           ))}
         </div>
@@ -197,10 +249,29 @@ export default function Schedule({ user }) {
       <div className="summary">
         <h2>{view === 'hari' ? formatDateLong(date) : `${formatDateShort(weekStart)} – ${formatDateShort(weekEnd)}`}</h2>
         <span className="muted">
-          <IconClock width="15" height="15" /> {active(shown).length} customer · {formatDuration(totalMinutes)}
+          <IconClock width="15" height="15" /> {personCount(shown)} customer · {formatDuration(totalMinutes)}
           {loading && ' · memuat…'}
         </span>
       </div>
+
+      {view === 'hari' && isClosed(date) && (
+        <div className="closed-banner">
+          <div>
+            <strong>TUTUP / LIBUR{closed[date] ? ` – ${closed[date]}` : ''}</strong>
+            <span>{isAdmin ? 'Jadwal tetap bisa ditambahkan untuk customer yang sudah booking.' : 'Salon tutup di tanggal ini.'}</span>
+          </div>
+          {isAdmin && (
+            <button className="btn btn-sm btn-ghost" onClick={() => reopen(date)}>
+              Buka kembali
+            </button>
+          )}
+        </div>
+      )}
+      {view === 'hari' && isAdmin && !isClosed(date) && (
+        <button className="link-btn mark-closed" onClick={() => setCloseForm({ day: date, note: '' })}>
+          Tandai tanggal ini tutup / libur
+        </button>
+      )}
 
       {error && <div className="alert">{error}</div>}
       {isAdmin && artists.length === 0 && !loading && (
@@ -217,7 +288,7 @@ export default function Schedule({ user }) {
                 <div className="column-head">
                   <span className="avatar sm">{a.name.charAt(0).toUpperCase()}</span>
                   <strong>{a.name}</strong>
-                  <span className="count-pill">{active(list).length}</span>
+                  <span className="count-pill">{personCount(list)}</span>
                 </div>
                 {list.length === 0 && <div className="empty small">Belum ada jadwal</div>}
                 {list.map((b) => (
@@ -254,7 +325,8 @@ export default function Schedule({ user }) {
                   }}
                 >
                   <strong>{formatDateShort(d)}</strong>
-                  <span className="count-pill">{active(list).length}</span>
+                  {isClosed(d) && <span className="closed-tag">Libur</span>}
+                  <span className="count-pill">{personCount(list)}</span>
                   <IconChevronRight width="16" height="16" />
                 </button>
                 {list.length === 0 && <div className="empty small">—</div>}
@@ -278,6 +350,40 @@ export default function Schedule({ user }) {
         <button className="fab" onClick={() => setEditing({})} aria-label="Tambah jadwal">
           <IconPlus width="26" height="26" />
         </button>
+      )}
+
+      {closeForm && (
+        <Modal title="Tandai tutup / libur" size="small" onClose={() => setCloseForm(null)}>
+          <form
+            className="form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveClosed();
+            }}
+          >
+            <p className="muted modal-intro">
+              {formatDateLong(closeForm.day)} akan ditandai tutup. Jadwal yang sudah ada tetap tersimpan, dan admin masih bisa
+              menambah customer di tanggal ini.
+            </p>
+            <div className="field">
+              <label htmlFor="closed-note">Keterangan (opsional)</label>
+              <input
+                id="closed-note"
+                value={closeForm.note}
+                onChange={(e) => setCloseForm((c) => ({ ...c, note: e.target.value }))}
+                placeholder="Contoh: Libur Natal"
+                autoComplete="off"
+              />
+            </div>
+            <div className="form-actions">
+              <span className="spacer" />
+              <button type="button" className="btn btn-ghost" onClick={() => setCloseForm(null)}>
+                Batal
+              </button>
+              <button className="btn btn-primary">Tandai libur</button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {calendarOpen && (
