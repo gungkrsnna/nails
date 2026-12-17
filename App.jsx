@@ -58,7 +58,7 @@ export default function App() {
   const isAdmin = user.role === 'admin';
   const pages = [
     { id: 'jadwal', label: isAdmin ? 'Jadwal' : 'Jadwal Saya', icon: IconCalendar },
-    ...(isAdmin ? [{ id: 'laporan', label: 'Laporan', icon: IconChart }] : []),
+    ...(user.can_view_reports ? [{ id: 'laporan', label: 'Laporan', icon: IconChart }] : []),
     ...(isAdmin ? [{ id: 'artist', label: 'Nail Artist', icon: IconUsers }] : []),
     { id: 'kalender', label: 'Kalender HP', icon: IconBell },
     { id: 'akun', label: 'Akun & Password', icon: IconUser },
@@ -123,7 +123,7 @@ export default function App() {
       <main className="content">
         {page === 'jadwal' && <Schedule user={user} />}
         {page === 'artist' && isAdmin && <Artists />}
-        {page === 'laporan' && isAdmin && <Reports />}
+        {page === 'laporan' && user.can_view_reports && <Reports />}
         {page === 'kalender' && <CalendarSync user={user} />}
         {page === 'akun' && <Account user={user} />}
       </main>

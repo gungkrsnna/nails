@@ -130,7 +130,9 @@ export default function Reports() {
     try {
       const qs = new URLSearchParams({ from: range.from, to: range.to });
       if (artistId) qs.set('artist_id', artistId);
-      setBookings(await api(`/bookings?${qs}`));
+      const data = await api(`/reports/data?${qs}`);
+      setBookings(data.bookings);
+      setArtists(data.artists);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -141,9 +143,6 @@ export default function Reports() {
   useEffect(() => {
     load();
   }, [load]);
-  useEffect(() => {
-    api('/artists').then(setArtists).catch(() => {});
-  }, []);
 
   // Jumlah orang dalam satu booking
   const heads = (b) => (Array.isArray(b.items) && b.items.length ? b.items.length : 1);
